@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autoimmune Insight: Symptom Checker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons for aesthetic UI -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom styling for a clean, professional look */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fafc; /* Light Gray Background */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 1rem 0;
+        }
+        .container-card {
+            background: white;
+            max-width: 95%;
+            width: 500px;
+            padding: 1.5rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 5px 15px -5px rgba(0, 0, 0, 0.04);
+            margin-top: 1rem;
+        }
+        .symptom-item {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .symptom-item.selected {
+            background-color: #e0f2fe; /* Light Blue */
+            border-color: #0ea5e9; /* Sky Blue */
+            box-shadow: 0 0 0 2px #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="container-card">
+        
+        <!-- Header -->
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-2 flex items-center">
+            <i data-lucide="shield-check" class="w-8 h-8 text-sky-500 mr-2"></i>
+            Autoimmune Insight <span class="text-xs ml-2 px-2 py-0.5 bg-sky-100 text-sky-600 rounded-full font-medium">BETA</span>
+        </h1>
+        <p class="text-sm text-gray-500 mb-6">
+            A preliminary screening tool based on common autoimmune disease profiles.
+        </p>
+
+        <!-- Disclaimer -->
+        <div class="bg-red-50 border-l-4 border-red-400 p-4 rounded-lg mb-6 text-sm">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-red-400"></i>
+                </div>
+                <div class="ml-3">
+                    <p class="font-medium text-red-800">DISCLAIMER:</p>
+                    <p class="text-red-700">This is NOT a diagnostic tool. The results are informational only and should not replace professional medical advice. Please consult a healthcare provider for diagnosis.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Symptom Selection -->
+        <h2 class="text-xl font-semibold text-gray-800 mb-3">
+            <i data-lucide="clipboard-list" class="w-5 h-5 inline text-gray-500 mr-1"></i>
+            Select Symptoms
+        </h2>
+
+        <div id="symptom-list" class="grid grid-cols-1 gap-3 mb-6">
+            <!-- Symptoms will be injected here -->
+        </div>
+
+        <!-- Button & Match Count -->
+        <div class="flex justify-between items-center mb-6">
+            <div class="text-lg font-medium text-gray-700">
+                Selected: <span id="selected-count" class="text-sky-600 font-bold">0</span>
+            </div>
+            <button id="analyze-button" class="bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-sky-200 transition duration-150 ease-in-out disabled:opacity-50" disabled>
+                Analyze Symptoms
+            </button>
+        </div>
+
+        <!-- Results Area -->
+        <div id="results-area" class="mt-6 hidden">
+            <h2 class="text-xl font-semibold text-gray-800 mb-3 border-b pb-2">
+                <i data-lucide="bar-chart-2" class="w-5 h-5 inline text-gray-500 mr-1"></i>
+                Potential Matches
+            </h2>
+            <div id="match-results" class="space-y-4">
+                <!-- Analysis results will be injected here -->
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Data structures based on your Python code, converted to JavaScript
+        const SYMPTOMS = {
+            "1": "Persistent Fatigue", "2": "Joint Pain/Swelling", "3": "Morning Stiffness",
+            "4": "Chronic Diarrhea/Abdominal Pain", "5": "Unintentional Weight Loss",
+            "6": "Unintentional Weight Gain", "7": "Excessive Thirst/Urination",
+            "8": "Facial Rash (Butterfly)", "9": "Scaly Skin Patches",
+            "10": "Dry Eyes/Mouth", "11": "Rapid Heart Rate/Palpitations",
+            "12": "Heat or Cold Sensitivity", "13": "Difficulty Walking/Coordination",
+            "14": "Numbness/Tingling in Limbs", "15": "Vision Problems",
+            "16": "Muscle Weakness", "17": "Recurring Low-Grade Fever",
+            "18": "Constipation", "19": "Dry Skin/Brittle Hair"
+        };
+
+        const DISEASE_PROFILES = {
+            "Rheumatoid Arthritis (RA)": ["2", "3", "1", "17"],
+            "Systemic Lupus Erythematosus (Lupus)": ["2", "8", "17", "1", "15"],
+            "Multiple Sclerosis (MS)": ["1", "13", "14", "15", "16"],
+            "Type 1 Diabetes": ["7", "5", "1", "15"],
+            "Graves' Disease (Hyperthyroidism)": ["5", "11", "12", "1"],
+            "Hashimoto's Thyroiditis (Hypothyroidism)": ["6", "12", "18", "19", "1"],
+            "Psoriasis/Psoriatic Arthritis (PsA)": ["9", "2", "3"],
+            "Inflammatory Bowel Disease (IBD)": ["4", "5", "1", "17"],
+        };
+
+        const MIN_MATCHES = 2;
+        let selectedSymptomKeys = new Set();
+
+        const symptomListEl = document.getElementById('symptom-list');
+        const selectedCountEl = document.getElementById('selected-count');
+        const analyzeButton = document.getElementById('analyze-button');
+        const resultsAreaEl = document.getElementById('results-area');
+        const matchResultsEl = document.getElementById('match-results');
+
+        /**
+         * Renders all symptom items onto the page.
+         */
+        function renderSymptoms() {
+            for (const [key, desc] of Object.entries(SYMPTOMS)) {
+                const item = document.createElement('div');
+                item.className = 'symptom-item p-4 border border-gray-200 rounded-xl flex items-center justify-between text-gray-700 hover:border-sky-400';
+                item.setAttribute('data-key', key);
+                item.innerHTML = `
+                    <span class="font-medium">${desc}</span>
+                    <i data-lucide="check-circle" class="w-5 h-5 text-sky-500 opacity-0 transition-opacity"></i>
+                `;
+                item.addEventListener('click', () => toggleSymptom(item, key));
+                symptomListEl.appendChild(item);
+            }
+            // Initialize Lucide icons
+            lucide.createIcons();
+        }
+
+        /**
+         * Toggles the selection state of a symptom.
+         * @param {HTMLElement} item - The symptom DOM element.
+         * @param {string} key - The symptom key (1-19).
+         */
+        function toggleSymptom(item, key) {
+            const isSelected = selectedSymptomKeys.has(key);
+            
+            if (isSelected) {
+                selectedSymptomKeys.delete(key);
+                item.classList.remove('selected');
+                item.querySelector('i').classList.add('opacity-0');
+            } else {
+                selectedSymptomKeys.add(key);
+                item.classList.add('selected');
+                item.querySelector('i').classList.remove('opacity-0');
+            }
+
+            updateUI();
+        }
+
+        /**
+         * Updates the selected count and enables/disables the analyze button.
+         */
+        function updateUI() {
+            selectedCountEl.textContent = selectedSymptomKeys.size;
+            analyzeButton.disabled = selectedSymptomKeys.size < 1;
+            resultsAreaEl.classList.add('hidden'); // Hide results when selection changes
+            matchResultsEl.innerHTML = ''; // Clear results
+        }
+
+        /**
+         * Compares user symptoms to disease profiles.
+         */
+        function analyzeSymptoms() {
+            const userKeys = Array.from(selectedSymptomKeys);
+            const matches = [];
+
+            for (const [disease, requiredSymptoms] of Object.entries(DISEASE_PROFILES)) {
+                const matchedCount = userKeys.filter(key => requiredSymptoms.includes(key)).length;
+
+                if (matchedCount >= MIN_MATCHES) {
+                    matches.push({ disease, count: matchedCount, requiredSymptoms });
+                }
+            }
+            
+            // Sort by match count descending
+            matches.sort((a, b) => b.count - a.count);
+
+            renderResults(matches);
+        }
+
+        /**
+         * Renders the analysis results on the page.
+         * @param {Array<Object>} matches - The list of disease matches.
+         */
+        function renderResults(matches) {
+            resultsAreaEl.classList.remove('hidden');
+            matchResultsEl.innerHTML = ''; // Clear previous results
+
+            if (matches.length === 0) {
+                // No strong matches
+                matchResultsEl.innerHTML = `
+                    <div class="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-lg">
+                        <p class="font-medium text-amber-800">No Strong Match Found</p>
+                        <p class="text-amber-700 text-sm">Your symptom combination did not strongly match the characteristic profile of the common autoimmune diseases in our database. Many other conditions can cause these symptoms. Please consult a doctor for a professional evaluation.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Render successful matches
+            matches.forEach(match => {
+                const matchedSymptoms = match.requiredSymptoms
+                    .filter(key => selectedSymptomKeys.has(key))
+                    .map(key => SYMPTOMS[key]);
+
+                const itemEl = document.createElement('div');
+                itemEl.className = 'p-4 border border-blue-200 rounded-xl bg-blue-50';
+                itemEl.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-lg font-bold text-blue-800">${match.disease}</h3>
+                        <span class="px-3 py-1 bg-blue-500 text-white text-xs font-semibold rounded-full">${match.count} Match</span>
+                    </div>
+                    <p class="text-sm font-medium text-blue-700 mb-1">Matched Key Symptoms:</p>
+                    <ul class="text-sm list-disc pl-5 text-blue-600 space-y-0.5">
+                        ${matchedSymptoms.map(s => `<li>${s}</li>`).join('')}
+                    </ul>
+                `;
+                matchResultsEl.appendChild(itemEl);
+            });
+            
+            // Final Call to Action
+            matchResultsEl.innerHTML += `
+                <div class="mt-6 p-4 bg-sky-50 border border-sky-200 rounded-xl">
+                    <p class="text-base font-semibold text-sky-800 text-center">
+                        Please see a healthcare professional for diagnosis and treatment.
+                    </p>
+                </div>
+            `;
+            
+            // Scroll to results
+            resultsAreaEl.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Event Listeners and Initialization
+        analyzeButton.addEventListener('click', analyzeSymptoms);
+        
+        // Ensure Lucide icons are ready before creating the app UI
+        window.onload = () => {
+            renderSymptoms();
+            updateUI();
+            lucide.createIcons(); // Re-create icons to ensure they render in the whole document
+        };
+
+    </script>
+</body>
+</html>
